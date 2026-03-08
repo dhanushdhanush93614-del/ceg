@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Electra Bedroom Control</title>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Poppins',sans-serif;
+}
+
+body{
+background:radial-gradient(circle at top,#120000,#000000);
+color:white;
+min-height:100vh;
+overflow-x:hidden;
+}
+
+/* HEADER */
+
+header{
+display:flex;
+justify-content:center;
+align-items:center;
+padding:22px;
+background:rgba(0,0,0,.8);
+backdrop-filter:blur(10px);
+box-shadow:0 10px 40px rgba(0,0,0,.8);
+}
+
+.logo{
+font-size:28px;
+font-weight:700;
+letter-spacing:3px;
+background:linear-gradient(90deg,#ff0000,#ffd000,#ff0000);
+background-size:200%;
+-webkit-background-clip:text;
+color:transparent;
+animation:logoGlow 6s linear infinite;
+}
+
+@keyframes logoGlow{
+0%{background-position:0%}
+100%{background-position:200%}
+}
+
+/* MENU */
+
+.menuBtn{
+position:fixed;
+top:20px;
+left:25px;
+width:36px;
+height:26px;
+z-index:1001;
+cursor:pointer;
+}
+
+.menuBtn span{
+display:block;
+height:4px;
+width:100%;
+background:#ffd000;
+margin:6px 0;
+border-radius:2px;
+}
+
+.sidebar{
+position:fixed;
+top:0;
+left:-280px;
+width:260px;
+height:100%;
+background:rgba(0,0,0,.95);
+backdrop-filter:blur(15px);
+padding-top:100px;
+transition:.5s;
+z-index:1000;
+}
+
+.sidebar.active{
+left:0;
+}
+
+.menuItem{
+padding:18px 40px;
+font-size:16px;
+cursor:pointer;
+transition:.3s;
+}
+
+.menuItem:hover{
+background:rgba(255,0,0,.1);
+padding-left:50px;
+box-shadow:inset 4px 0 0 #ffd000;
+}
+
+/* MAIN */
+
+.main{
+padding:40px;
+max-width:1100px;
+margin:auto;
+}
+
+.status-wrap{
+margin-bottom:20px;
+}
+
+.pill{
+padding:6px 11px;
+border-radius:999px;
+font-size:12px;
+font-weight:800;
+background:#111;
+}
+
+.pill.ok{background:#2fd18b28;color:#2fd18b}
+.pill.bad{background:#ff6b6b28;color:#ff6b6b}
+.pill.warn{background:#f4c24e2a;color:#f4c24e}
+
+/* CARD */
+
+.room-card{
+background:linear-gradient(145deg,#1a0000,#000000);
+border:1px solid rgba(255,255,255,.08);
+border-radius:20px;
+padding:25px;
+
+box-shadow:
+0 15px 40px rgba(0,0,0,.8),
+inset 0 0 20px rgba(255,0,0,.1);
+}
+
+/* ROW */
+
+.room-row{
+display:flex;
+justify-content:space-between;
+align-items:center;
+margin-bottom:10px;
+}
+
+.room-grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
+gap:15px;
+margin-top:15px;
+}
+
+.k{
+font-size:12px;
+color:#9eb8d8;
+}
+
+.v{
+font-size:18px;
+font-weight:600;
+}
+
+.room-pill{
+padding:5px 10px;
+border-radius:999px;
+font-weight:700;
+font-size:12px;
+}
+
+.room-ok{background:#14532d;color:#86efac}
+.room-bad{background:#7f1d1d;color:#fca5a5}
+.room-warn{background:#78350f;color:#fcd34d}
+
+/* BUTTONS */
+
+.room-btn{
+padding:12px;
+border:none;
+border-radius:10px;
+font-weight:600;
+cursor:pointer;
+color:white;
+transition:.2s;
+}
+
+.room-on{
+background:#16a34a;
+}
+
+.room-off{
+background:#dc2626;
+}
+
+.room-btn:active{
+transform:scale(.9);
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="menuBtn" onclick="toggleMenu()" id="menuBtn">
+<span></span>
+<span></span>
+<span></span>
+</div>
+
+<div class="sidebar" id="sidebar">
+
+<div class="menuItem" onclick="goPage('index.html')">🏠 Home</div>
+<div class="menuItem" onclick="goPage('control.html')">🎛 Control</div>
+<div class="menuItem" onclick="goPage('bedroom.html')">🛏 Bedroom</div>
+<div class="menuItem" onclick="goPage('energy.html')">📊 Energy</div>
+<div class="menuItem" onclick="goPage('settings.html')">⚙ Settings</div>
+
+</div>
+
+<header>
+<div class="logo">⚡ ELECTRA SMART CONTROL</div>
+</header>
+
+<main class="main">
+
+<div class="status-wrap">
+<span id="mqttStatus" class="pill warn">MQTT...</span>
+</div>
+
+<div class="room-card">
+
+<div class="room-row">
+<h3>Bedroom Smart Control</h3>
+<span id="bedroom-online" class="room-pill room-warn">WAITING</span>
+</div>
+
+<h4>PZEM Live</h4>
+
+<div class="room-grid">
+
+<div><div class="k">Voltage</div><div id="bedroom-v" class="v">0.0 V</div></div>
+<div><div class="k">Current</div><div id="bedroom-c" class="v">0.00 A</div></div>
+<div><div class="k">Power</div><div id="bedroom-p" class="v">0.000 kW</div></div>
+<div><div class="k">Power Factor</div><div id="bedroom-pf" class="v">0.000</div></div>
+<div><div class="k">Efficiency</div><div id="bedroom-eff" class="v">0.0 %</div></div>
+<div><div class="k">Energy</div><div id="bedroom-kwh" class="v">0.00 kWh</div></div>
+
+</div>
+
+<h4 style="margin-top:20px">Channels</h4>
+
+<div id="bedroom-switches" class="room-grid"></div>
+
+</div>
+
+</main>
+
+<script>
+
+/* MENU */
+
+function toggleMenu(){
+document.getElementById("sidebar").classList.toggle("active")
+}
+
+function goPage(page){
+window.location.href=page
+}
+
+/* ===== ORIGINAL MQTT LOGIC (UNCHANGED) ===== */
+
+const MQTT_URL="wss://u660b616.ala.eu-central-1.emqxsl.com:8084/mqtt";
+const MQTT_USERNAME="DBSYSTEM";
+const MQTT_PASSWORD="santhosh2409";
+const SITE_ID="site-001";
+
+const $=(id)=>document.getElementById(id);
+const fmt=(v,d=2)=>Number(v||0).toFixed(d);
+
+const TOPIC={
+online:`smartdb/${SITE_ID}/room/bedroom/online`,
+tele:`smartdb/${SITE_ID}/room/bedroom/telemetry`,
+roomChSet:(ch)=>`smartdb/${SITE_ID}/room/bedroom/ch/${ch}/set`
+};
+
+const state={
+telemetry:{},
+ch:[
+{ac:0,relay:0,pending:false},
+{ac:0,relay:0,pending:false},
+{ac:0,relay:0,pending:false},
+{ac:0,relay:0,pending:false}
+]
+};
+
+function renderRoomTelemetry(d){
+$("bedroom-v").textContent=`${fmt(d.voltage,1)} V`;
+$("bedroom-c").textContent=`${fmt(d.current,2)} A`;
+$("bedroom-p").textContent=`${fmt(d.power,3)} kW`;
+$("bedroom-pf").textContent=fmt(d.power_factor,3);
+$("bedroom-eff").textContent=`${fmt(d.power_efficiency,1)} %`;
+$("bedroom-kwh").textContent=`${fmt(d.total_energy_kwh,2)} kWh`;
+}
+
+function renderRoomSwitches(){
+
+const wrap=$("bedroom-switches");
+wrap.innerHTML="";
+
+for(let i=0;i<4;i++){
+
+const ch=i+1;
+const s=state.ch[i];
+const isOn=!!s.relay;
+
+const btn=document.createElement("button");
+
+btn.className=`room-btn ${isOn?"room-on":"room-off"} ${s.pending?"room-pending":""}`;
+
+btn.textContent=`CH${ch} ${isOn?"ON":"OFF"} | AC ${s.ac?"ON":"OFF"}${s.pending?" (SENDING)":""}`;
+
+btn.onclick=()=>{
+
+const target=isOn?0:1;
+
+s.pending=true;
+
+renderRoomSwitches();
+
+client.publish(
+TOPIC.roomChSet(ch),
+JSON.stringify({state:target,ts:Date.now(),source:"web"}),
+{qos:1}
+);
+
+};
+
+wrap.appendChild(btn);
+
+}
+
+}
+
+function setRoomOnline(isOnline){
+
+$("bedroom-online").textContent=isOnline?"ONLINE":"OFFLINE";
+$("bedroom-online").className=`room-pill ${isOnline?"room-ok":"room-bad"}`;
+
+}
+
+const client=mqtt.connect(MQTT_URL,{
+username:MQTT_USERNAME,
+password:MQTT_PASSWORD,
+clean:true,
+reconnectPeriod:1000
+});
+
+client.on("connect",()=>{
+
+$("mqttStatus").textContent="MQTT Connected";
+$("mqttStatus").className="pill ok";
+
+client.subscribe(TOPIC.online,{qos:1});
+client.subscribe(TOPIC.tele,{qos:0});
+client.subscribe(`smartdb/${SITE_ID}/room/bedroom/ch/+/state`,{qos:1});
+
+});
+
+client.on("reconnect",()=>{
+
+$("mqttStatus").textContent="MQTT Reconnecting...";
+$("mqttStatus").className="pill warn";
+
+});
+
+client.on("error",()=>{
+
+$("mqttStatus").textContent="MQTT Error";
+$("mqttStatus").className="pill bad";
+
+});
+
+client.on("message",(topic,payload)=>{
+
+const raw=payload.toString();
+let d={};
+
+try{d=JSON.parse(raw);}catch{}
+
+if(topic===TOPIC.online){
+
+setRoomOnline(raw==="online");
+return;
+
+}
+
+if(topic===TOPIC.tele){
+
+renderRoomTelemetry(d);
+return;
+
+}
+
+const m=topic.match(new RegExp(`^smartdb/${SITE_ID}/room/bedroom/ch/(\\d+)/state$`));
+
+if(m){
+
+const ch=Number(m[1])-1;
+
+state.ch[ch].ac=d.ac?1:0;
+state.ch[ch].relay=d.relay!==undefined?(d.relay?1:0):(d.state?1:0);
+state.ch[ch].pending=false;
+
+renderRoomSwitches();
+
+}
+
+});
+
+renderRoomSwitches();
+
+</script>
+
+</body>
+</html>

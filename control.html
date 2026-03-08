@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Electra Smart Control</title>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif;}
+
+body{
+background:radial-gradient(circle at top,#120000,#000000);
+color:white;
+min-height:100vh;
+}
+
+/* HEADER */
+
+header{
+display:flex;
+justify-content:center;
+align-items:center;
+padding:22px;
+background:rgba(0,0,0,.8);
+box-shadow:0 10px 40px rgba(0,0,0,.8);
+}
+
+.logo{
+font-size:28px;
+font-weight:700;
+letter-spacing:3px;
+background:linear-gradient(90deg,#ff0000,#ffd000,#ff0000);
+background-size:200%;
+-webkit-background-clip:text;
+color:transparent;
+animation:logoGlow 6s linear infinite;
+}
+
+@keyframes logoGlow{
+0%{background-position:0%}
+100%{background-position:200%}
+}
+
+/* MENU */
+
+.menuBtn{
+position:fixed;
+top:20px;
+left:25px;
+width:36px;
+height:26px;
+cursor:pointer;
+z-index:1001;
+}
+
+.menuBtn span{
+display:block;
+height:4px;
+background:#ffd000;
+margin:6px 0;
+border-radius:2px;
+}
+
+.sidebar{
+position:fixed;
+top:0;
+left:-260px;
+width:240px;
+height:100%;
+background:#000;
+padding-top:100px;
+transition:.4s;
+z-index:1000;
+}
+
+.sidebar.active{
+left:0;
+}
+
+.menuItem{
+padding:18px 30px;
+cursor:pointer;
+}
+
+.menuItem:hover{
+background:#111;
+}
+
+/* MAIN */
+
+.main{
+padding:40px;
+max-width:1200px;
+margin:auto;
+}
+
+.room-card{
+background:linear-gradient(145deg,#1a0000,#000);
+border-radius:20px;
+padding:25px;
+margin-bottom:25px;
+}
+
+.room-grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+gap:15px;
+margin-top:15px;
+}
+
+.k{font-size:12px;color:#9eb8d8;}
+.v{font-size:18px;font-weight:600;}
+
+.room-btn{
+padding:12px;
+border:none;
+border-radius:10px;
+font-weight:600;
+cursor:pointer;
+color:white;
+}
+
+.room-on{background:#16a34a;}
+.room-off{background:#dc2626;}
+
+.pill{
+padding:6px 11px;
+border-radius:999px;
+font-size:12px;
+font-weight:800;
+background:#111;
+}
+
+.pill.ok{background:#2fd18b28;color:#2fd18b}
+.pill.warn{background:#f4c24e2a;color:#f4c24e}
+
+.room-pill{
+padding:5px 10px;
+border-radius:999px;
+font-weight:700;
+font-size:12px;
+}
+
+.room-ok{background:#14532d;color:#86efac}
+.room-bad{background:#7f1d1d;color:#fca5a5}
+.room-warn{background:#78350f;color:#fcd34d}
+
+</style>
+</head>
+
+<body>
+
+<!-- MENU BUTTON -->
+
+<div class="menuBtn" onclick="toggleMenu()">
+<span></span>
+<span></span>
+<span></span>
+</div>
+
+<!-- SIDEBAR -->
+
+<div class="sidebar" id="sidebar">
+
+<div class="menuItem" onclick="goPage('index.html')">🏠 Home</div>
+<div class="menuItem" onclick="goPage('control.html')">🎛 Control</div>
+<div class="menuItem">🛏 Bedroom</div>
+<div class="menuItem">🍳 Kitchen</div>
+<div class="menuItem" onclick="goPage('energy.html')">📊 Energy</div>
+<div class="menuItem" onclick="goPage('settings.html')">⚙ Settings</div>
+
+</div>
+
+<header>
+<div class="logo">⚡ ELECTRA SMART CONTROL</div>
+</header>
+
+<main class="main">
+
+<span id="mqttStatus" class="pill warn">MQTT...</span>
+
+<!-- BEDROOM -->
+
+<div class="room-card">
+
+<h3>Bedroom Smart Control</h3>
+<span id="bedroom-online" class="room-pill room-warn">WAITING</span>
+
+<div class="room-grid">
+
+<div><div class="k">Voltage</div><div id="bedroom-v" class="v">0</div></div>
+<div><div class="k">Current</div><div id="bedroom-c" class="v">0</div></div>
+<div><div class="k">Power</div><div id="bedroom-p" class="v">0</div></div>
+<div><div class="k">Energy</div><div id="bedroom-kwh" class="v">0</div></div>
+
+</div>
+
+<div id="bedroom-switches" class="room-grid"></div>
+
+</div>
+
+<!-- KITCHEN -->
+
+<div class="room-card">
+
+<h3>Kitchen Smart Control</h3>
+<span id="kitchen-online" class="room-pill room-warn">WAITING</span>
+
+<div class="room-grid">
+
+<div><div class="k">Voltage</div><div id="kitchen-v" class="v">0</div></div>
+<div><div class="k">Current</div><div id="kitchen-c" class="v">0</div></div>
+<div><div class="k">Power</div><div id="kitchen-p" class="v">0</div></div>
+<div><div class="k">Energy</div><div id="kitchen-kwh" class="v">0</div></div>
+
+</div>
+
+<div id="kitchen-switches" class="room-grid"></div>
+
+</div>
+
+</main>
+
+<script>
+
+/* MENU */
+
+function toggleMenu(){
+document.getElementById("sidebar").classList.toggle("active")
+}
+
+function goPage(p){
+window.location.href=p
+}
+
+/* MQTT CONFIG */
+
+const MQTT_URL="wss://u660b616.ala.eu-central-1.emqxsl.com:8084/mqtt";
+const MQTT_USERNAME="DBSYSTEM";
+const MQTT_PASSWORD="santhosh2409";
+const SITE_ID="site-001";
+
+const client=mqtt.connect(MQTT_URL,{
+username:MQTT_USERNAME,
+password:MQTT_PASSWORD,
+reconnectPeriod:1000
+});
+
+const $=(id)=>document.getElementById(id);
+
+/* STATE */
+
+const bedroom={ch:[0,0,0,0]};
+const kitchen={ch:[0,0,0,0]};
+
+/* SWITCH UI */
+
+function renderSwitches(room,wrapId){
+
+const wrap=$(wrapId);
+wrap.innerHTML="";
+
+for(let i=0;i<4;i++){
+
+const btn=document.createElement("button");
+
+const isOn=room.ch[i];
+
+btn.className=`room-btn ${isOn?"room-on":"room-off"}`;
+btn.textContent=`CH${i+1} ${isOn?"ON":"OFF"}`;
+
+btn.onclick=()=>{
+
+room.ch[i]=isOn?0:1;
+
+client.publish(
+`smartdb/${SITE_ID}/room/${wrapId.includes("bedroom")?"bedroom":"kitchen"}/ch/${i+1}/set`,
+JSON.stringify({state:room.ch[i],ts:Date.now(),source:"web"}),
+{qos:1}
+);
+
+renderSwitches(room,wrapId);
+
+};
+
+wrap.appendChild(btn);
+
+}
+
+}
+
+renderSwitches(bedroom,"bedroom-switches");
+renderSwitches(kitchen,"kitchen-switches");
+
+/* MQTT */
+
+client.on("connect",()=>{
+
+$("mqttStatus").textContent="MQTT Connected";
+$("mqttStatus").className="pill ok";
+
+client.subscribe(`smartdb/${SITE_ID}/room/bedroom/#`);
+client.subscribe(`smartdb/${SITE_ID}/room/kitchen/#`);
+
+});
+
+client.on("message",(topic,payload)=>{
+
+let d={}
+try{d=JSON.parse(payload.toString())}catch{}
+
+if(topic.includes("bedroom/telemetry")){
+$("bedroom-v").textContent=d.voltage
+$("bedroom-c").textContent=d.current
+$("bedroom-p").textContent=d.power
+$("bedroom-kwh").textContent=d.total_energy_kwh
+}
+
+if(topic.includes("kitchen/telemetry")){
+$("kitchen-v").textContent=d.voltage
+$("kitchen-c").textContent=d.current
+$("kitchen-p").textContent=d.power
+$("kitchen-kwh").textContent=d.total_energy_kwh
+}
+
+});
+
+</script>
+
+</body>
+</html>

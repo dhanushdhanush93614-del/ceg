@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Electra DB Management</title>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Poppins',sans-serif;
+}
+
+body{
+background:radial-gradient(circle at top,#120000,#000000);
+color:white;
+min-height:100vh;
+overflow-x:hidden;
+}
+
+/* MENU BUTTON */
+
+.menuBtn{
+position:fixed;
+top:20px;
+left:25px;
+width:36px;
+height:26px;
+z-index:1001;
+cursor:pointer;
+}
+
+.menuBtn span{
+display:block;
+height:4px;
+width:100%;
+background:#ffd000;
+margin:6px 0;
+border-radius:2px;
+transition:.4s;
+}
+
+.menuBtn.active span:nth-child(1){
+transform:rotate(45deg) translate(6px,6px);
+}
+
+.menuBtn.active span:nth-child(2){
+opacity:0;
+}
+
+.menuBtn.active span:nth-child(3){
+transform:rotate(-45deg) translate(7px,-7px);
+}
+
+/* SIDEBAR */
+
+.sidebar{
+position:fixed;
+top:0;
+left:-280px;
+width:260px;
+height:100%;
+background:rgba(0,0,0,.95);
+backdrop-filter:blur(15px);
+padding-top:100px;
+transition:.5s;
+z-index:1000;
+}
+
+.sidebar.active{
+left:0;
+}
+
+.menuItem{
+padding:18px 40px;
+font-size:16px;
+cursor:pointer;
+transition:.35s;
+}
+
+.menuItem:hover{
+background:rgba(255,0,0,.1);
+padding-left:50px;
+box-shadow:inset 4px 0 0 #ffd000;
+}
+
+/* BACKGROUND */
+
+#waveCanvas{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+z-index:-2;
+pointer-events:none;
+}
+
+/* HEADER */
+
+header{
+display:flex;
+justify-content:center;
+align-items:center;
+padding:22px;
+background:rgba(0,0,0,.8);
+backdrop-filter:blur(10px);
+box-shadow:0 10px 40px rgba(0,0,0,.8);
+}
+
+.logo{
+font-size:28px;
+font-weight:700;
+letter-spacing:3px;
+background:linear-gradient(90deg,#ff0000,#ffd000,#ff0000);
+background-size:200%;
+-webkit-background-clip:text;
+color:transparent;
+animation:logoGlow 6s linear infinite;
+}
+
+@keyframes logoGlow{
+0%{background-position:0%}
+100%{background-position:200%}
+}
+
+/* STATUS */
+
+.status{
+margin:20px auto;
+width:max-content;
+padding:8px 18px;
+border-radius:20px;
+background:#111;
+box-shadow:0 0 15px rgba(255,0,0,.5);
+}
+
+/* CONTAINER */
+
+.container{
+padding:60px;
+display:flex;
+justify-content:center;
+gap:50px;
+flex-wrap:wrap;
+}
+
+/* CARD */
+
+.card{
+width:260px;
+border-radius:24px;
+padding:25px;
+text-align:center;
+
+background:linear-gradient(145deg,#1a0000,#000000);
+
+border:1px solid rgba(255,255,255,.08);
+
+box-shadow:
+0 15px 40px rgba(0,0,0,.8),
+inset 0 0 20px rgba(255,0,0,.1);
+
+transition:.4s;
+}
+
+.card:hover{
+transform:translateY(-10px) scale(1.05);
+box-shadow:
+0 0 30px #ff0000,
+0 0 60px #ffd000;
+}
+
+.state{
+font-size:24px;
+margin:15px 0;
+font-weight:600;
+}
+
+.on{
+color:#22c55e;
+text-shadow:0 0 10px #22c55e;
+}
+
+.off{
+color:#ef4444;
+text-shadow:0 0 10px #ef4444;
+}
+
+/* BUTTON */
+
+button{
+padding:12px 20px;
+margin:8px;
+border:none;
+border-radius:12px;
+font-weight:600;
+cursor:pointer;
+position:relative;
+overflow:hidden;
+transition:.2s;
+}
+
+button:active{
+transform:scale(.9);
+}
+
+.btn-on{
+background:#16a34a;
+color:white;
+}
+
+.btn-off{
+background:#dc2626;
+color:white;
+}
+
+</style>
+</head>
+
+<body>
+
+<canvas id="waveCanvas"></canvas>
+
+<!-- MENU BUTTON -->
+
+<div class="menuBtn" onclick="toggleMenu()" id="menuBtn">
+<span></span>
+<span></span>
+<span></span>
+</div>
+
+<!-- SIDEBAR -->
+
+<div class="sidebar" id="sidebar">
+
+<div class="menuItem" onclick="goPage('index.html')">🏠 Home Dashboard</div>
+<div class="menuItem" onclick="goPage('control.html')">🎛 Control System</div>
+<div class="menuItem" onclick="goPage('leak.html')">💧 Leakage Detection</div>
+<div class="menuItem" onclick="goPage('db.html')">⚡ DB Monitoring</div>
+<div class="menuItem" onclick="goPage('energy.html')">📊 Energy Analytics</div>
+<div class="menuItem" onclick="goPage('settings.html')">⚙ Settings</div>
+
+</div>
+
+<header>
+<div class="logo">⚡ ELECTRA DB MANAGEMENT</div>
+</header>
+
+<div id="mqttStatus" class="status">MQTT Connecting...</div>
+
+<div class="container">
+
+<div class="card">
+<h2>DB 1</h2>
+<div id="db1-state" class="state off">OFF</div>
+
+<button class="btn-on" onclick="setDB(1,1)">ON</button>
+<button class="btn-off" onclick="setDB(1,0)">OFF</button>
+</div>
+
+<div class="card">
+<h2>DB 2</h2>
+<div id="db2-state" class="state off">OFF</div>
+
+<button class="btn-on" onclick="setDB(2,1)">ON</button>
+<button class="btn-off" onclick="setDB(2,0)">OFF</button>
+</div>
+
+</div>
+
+<script>
+
+/* MENU */
+
+function toggleMenu(){
+document.getElementById("sidebar").classList.toggle("active")
+document.getElementById("menuBtn").classList.toggle("active")
+}
+
+function goPage(page){
+window.location.href=page
+}
+
+/* ===== YOUR MQTT LOGIC (UNCHANGED) ===== */
+
+const MQTT_URL = "wss://u660b616.ala.eu-central-1.emqxsl.com:8084/mqtt";
+const MQTT_USERNAME = "DBSYSTEM";
+const MQTT_PASSWORD = "santhosh2409";
+
+const SITE_ID = "site-001";
+
+const TOPIC = {
+dbSet:(n)=>`smartdb/${SITE_ID}/db/${n}/main/set`,
+dbState:(n)=>`smartdb/${SITE_ID}/db/${n}/main/state`
+};
+
+const client = mqtt.connect(MQTT_URL,{
+username:MQTT_USERNAME,
+password:MQTT_PASSWORD,
+clean:true,
+reconnectPeriod:1000
+});
+
+const status = document.getElementById("mqttStatus");
+
+client.on("connect",()=>{
+
+status.innerText="MQTT Connected";
+
+client.subscribe(TOPIC.dbState(1));
+client.subscribe(TOPIC.dbState(2));
+
+});
+
+client.on("reconnect",()=>{
+status.innerText="MQTT Reconnecting...";
+});
+
+client.on("error",(err)=>{
+console.log(err);
+status.innerText="MQTT Error";
+});
+
+client.on("message",(topic,payload)=>{
+
+let msg=payload.toString();
+
+try{
+msg=JSON.parse(msg);
+msg=msg.state;
+}catch{}
+
+const value=(msg==1||msg=="1"||msg=="on"||msg==true);
+
+if(topic===TOPIC.dbState(1)){
+updateUI(1,value);
+}
+
+if(topic===TOPIC.dbState(2)){
+updateUI(2,value);
+}
+
+});
+
+function updateUI(db,on){
+
+const el=document.getElementById(`db${db}-state`);
+
+if(on){
+el.innerText="ON";
+el.className="state on";
+}else{
+el.innerText="OFF";
+el.className="state off";
+}
+
+}
+
+function setDB(db,value){
+
+client.publish(
+TOPIC.dbSet(db),
+JSON.stringify({
+state:value,
+ts:Date.now(),
+source:"web"
+}),
+{qos:1}
+);
+
+}
+
+</script>
+
+</body>
+</html>

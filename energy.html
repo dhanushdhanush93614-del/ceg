@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Electra Energy Analytics</title>
+
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Poppins',sans-serif;
+}
+
+body{
+background:radial-gradient(circle at top,#120000,#000000);
+color:white;
+min-height:100vh;
+}
+
+/* HEADER */
+
+header{
+display:flex;
+justify-content:center;
+align-items:center;
+padding:22px;
+background:rgba(0,0,0,.85);
+box-shadow:0 10px 40px rgba(0,0,0,.8);
+}
+
+.logo{
+font-size:26px;
+font-weight:700;
+letter-spacing:3px;
+background:linear-gradient(90deg,#ff0000,#ffd000,#ff0000);
+-webkit-background-clip:text;
+color:transparent;
+}
+
+/* MENU BUTTON */
+
+.menuBtn{
+position:fixed;
+top:20px;
+left:25px;
+width:36px;
+height:26px;
+cursor:pointer;
+z-index:1001;
+}
+
+.menuBtn span{
+display:block;
+height:4px;
+background:#ffd000;
+margin:6px 0;
+border-radius:2px;
+}
+
+/* SIDEBAR */
+
+.sidebar{
+position:fixed;
+top:0;
+left:-260px;
+width:240px;
+height:100%;
+background:rgba(0,0,0,.95);
+padding-top:100px;
+transition:.4s;
+z-index:1000;
+}
+
+.sidebar.active{
+left:0;
+}
+
+.menuItem{
+padding:18px 35px;
+cursor:pointer;
+transition:.3s;
+}
+
+.menuItem:hover{
+background:#111;
+padding-left:45px;
+}
+
+/* MAIN */
+
+.main{
+padding:40px;
+max-width:1200px;
+margin:auto;
+}
+
+/* CARD */
+
+.card{
+background:#111;
+border-radius:15px;
+padding:25px;
+margin-bottom:25px;
+}
+
+/* TABLE */
+
+table{
+width:100%;
+border-collapse:collapse;
+margin-top:15px;
+}
+
+th,td{
+padding:10px;
+text-align:center;
+border-bottom:1px solid #333;
+}
+
+th{
+color:#ffd000;
+}
+
+/* BUTTON */
+
+.btn{
+background:#ff0000;
+color:white;
+padding:10px 15px;
+border:none;
+border-radius:6px;
+cursor:pointer;
+}
+
+/* INPUT */
+
+input,textarea{
+width:100%;
+padding:10px;
+margin-top:10px;
+background:#000;
+border:1px solid #444;
+color:white;
+border-radius:6px;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- MENU BUTTON -->
+
+<div class="menuBtn" onclick="toggleMenu()">
+<span></span>
+<span></span>
+<span></span>
+</div>
+
+<!-- SIDEBAR -->
+
+<div class="sidebar" id="sidebar">
+
+<div class="menuItem" onclick="goPage('index.html')">🏠 Home</div>
+<div class="menuItem" onclick="goPage('control.html')">🎛 Control</div>
+<div class="menuItem" onclick="goPage('bedroom.html')">🛏 Bedroom</div>
+<div class="menuItem" onclick="goPage('kitchen.html')">🍳 Kitchen</div>
+<div class="menuItem" onclick="goPage('energy.html')">📊 Energy</div>
+<div class="menuItem" onclick="goPage('settings.html')">⚙ Settings</div>
+
+</div>
+
+<header>
+<div class="logo">⚡ ELECTRA ENERGY ANALYTICS</div>
+</header>
+
+<div class="main">
+
+<!-- ENERGY SUMMARY -->
+
+<div class="card">
+
+<h3>Energy Summary</h3>
+
+<p>Total Energy Consumed: <b id="totalEnergy">0</b> kWh</p>
+<p>Estimated Cost: ₹ <b id="energyCost">0</b></p>
+
+<button class="btn" onclick="downloadCSV()">Download Report</button>
+
+</div>
+
+<!-- HISTORICAL DATA -->
+
+<div class="card">
+
+<h3>Historical Energy Data</h3>
+
+<table>
+
+<thead>
+<tr>
+<th>Date</th>
+<th>Time</th>
+<th>Voltage</th>
+<th>Current</th>
+<th>Power</th>
+<th>Energy</th>
+</tr>
+</thead>
+
+<tbody id="historyTable"></tbody>
+
+</table>
+
+</div>
+
+<!-- FEEDBACK -->
+
+<div class="card">
+
+<h3>Electra Feedback</h3>
+
+<input type="text" id="name" placeholder="Name">
+
+<textarea id="message" rows="4" placeholder="Your feedback"></textarea>
+
+<button class="btn" onclick="submitFeedback()">Submit Feedback</button>
+
+<p id="feedbackStatus"></p>
+
+</div>
+
+</div>
+
+<script>
+
+/* MENU */
+
+function toggleMenu(){
+document.getElementById("sidebar").classList.toggle("active")
+}
+
+function goPage(page){
+window.location.href=page
+}
+
+/* MQTT */
+
+const MQTT_URL="wss://u660b616.ala.eu-central-1.emqxsl.com:8084/mqtt";
+const USER="DBSYSTEM";
+const PASS="santhosh2409";
+const SITE="site-001";
+
+const client=mqtt.connect(MQTT_URL,{
+username:USER,
+password:PASS
+});
+
+client.on("connect",()=>{
+client.subscribe(`smartdb/${SITE}/room/+/telemetry`);
+});
+
+/* STORAGE */
+
+let history=JSON.parse(localStorage.getItem("electraEnergy")||"[]");
+
+function saveData(data){
+
+const now=new Date();
+
+const record={
+date:now.toLocaleDateString(),
+time:now.toLocaleTimeString(),
+voltage:data.voltage,
+current:data.current,
+power:data.power,
+energy:data.total_energy_kwh
+};
+
+history.push(record);
+
+localStorage.setItem("electraEnergy",JSON.stringify(history));
+
+renderTable();
+calculateEnergy();
+
+}
+
+function renderTable(){
+
+const table=document.getElementById("historyTable");
+table.innerHTML="";
+
+history.slice(-50).reverse().forEach(r=>{
+
+table.innerHTML+=`
+<tr>
+<td>${r.date}</td>
+<td>${r.time}</td>
+<td>${r.voltage}</td>
+<td>${r.current}</td>
+<td>${r.power}</td>
+<td>${r.energy}</td>
+</tr>
+`;
+
+});
+
+}
+
+function calculateEnergy(){
+
+let total=0;
+
+history.forEach(r=>{ total+=Number(r.energy||0); });
+
+document.getElementById("totalEnergy").innerText=total.toFixed(2);
+
+const tariff=8;
+
+document.getElementById("energyCost").innerText=(total*tariff).toFixed(2);
+
+}
+
+client.on("message",(topic,payload)=>{
+
+let data={};
+try{data=JSON.parse(payload.toString())}catch{}
+
+if(data.total_energy_kwh){
+saveData(data);
+}
+
+});
+
+/* CSV */
+
+function downloadCSV(){
+
+let csv="Date,Time,Voltage,Current,Power,Energy\n";
+
+history.forEach(r=>{
+csv+=`${r.date},${r.time},${r.voltage},${r.current},${r.power},${r.energy}\n`;
+});
+
+const blob=new Blob([csv],{type:'text/csv'});
+const url=URL.createObjectURL(blob);
+
+const a=document.createElement("a");
+a.href=url;
+a.download="electra_energy_report.csv";
+a.click();
+
+}
+
+/* FEEDBACK */
+
+function submitFeedback(){
+
+const name=document.getElementById("name").value;
+const msg=document.getElementById("message").value;
+
+if(!name || !msg){
+document.getElementById("feedbackStatus").innerText="Please fill all fields";
+return;
+}
+
+document.getElementById("feedbackStatus").innerText="Feedback submitted successfully";
+
+}
+
+renderTable();
+calculateEnergy();
+
+</script>
+
+</body>
+</html>

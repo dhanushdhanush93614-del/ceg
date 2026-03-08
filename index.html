@@ -1,0 +1,454 @@
+
+
+
+
+
+
+
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Electra Smart DB System</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+font-family:'Poppins',sans-serif;
+cursor:none;
+}
+
+body{
+background:radial-gradient(circle at top,#120000,#000000);
+color:white;
+overflow-x:hidden;
+min-height:100vh;
+transition:.4s;
+}
+
+/* FLUID CANVAS */
+
+#waveCanvas{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+z-index:-2;
+}
+
+/* ENERGY PARTICLES */
+
+body::before{
+content:'';
+position:fixed;
+width:200%;
+height:200%;
+background-image:
+radial-gradient(#ff0000 1px, transparent 1px),
+radial-gradient(#ffd000 1px, transparent 1px);
+background-size:120px 120px;
+opacity:.08;
+animation:moveBg 70s linear infinite;
+z-index:-1;
+}
+
+@keyframes moveBg{
+from{transform:translate(0,0)}
+to{transform:translate(-300px,-300px)}
+}
+
+/* CUSTOM CURSOR */
+
+.cursor{
+width:18px;
+height:18px;
+border:2px solid #ffd000;
+border-radius:50%;
+position:fixed;
+transform:translate(-50%,-50%);
+pointer-events:none;
+z-index:10000;
+transition:.05s;
+box-shadow:0 0 10px #ff0000,0 0 20px #ffd000;
+}
+
+.cursorGlow{
+width:60px;
+height:60px;
+background:radial-gradient(circle,rgba(255,0,0,.4),rgba(255,200,0,.2),transparent);
+border-radius:50%;
+position:fixed;
+transform:translate(-50%,-50%);
+pointer-events:none;
+z-index:9999;
+filter:blur(10px);
+}
+
+/* HEADER */
+
+header{
+display:flex;
+align-items:center;
+justify-content:center;
+padding:22px;
+backdrop-filter:blur(12px);
+background:rgba(0,0,0,.8);
+box-shadow:0 10px 40px rgba(0,0,0,.8);
+position:sticky;
+top:0;
+z-index:200;
+}
+
+.logo{
+font-size:30px;
+font-weight:700;
+letter-spacing:3px;
+background:linear-gradient(90deg,#ff0000,#ffd000,#ff0000);
+background-size:200%;
+-webkit-background-clip:text;
+color:transparent;
+animation:logoGlow 6s linear infinite;
+}
+
+@keyframes logoGlow{
+0%{background-position:0%}
+100%{background-position:200%}
+}
+
+.subtitle{
+margin-left:10px;
+opacity:.8;
+font-size:15px;
+}
+
+/* MENU BUTTON */
+
+.menuBtn{
+position:fixed;
+top:22px;
+left:30px;
+width:36px;
+height:26px;
+z-index:1001;
+cursor:pointer;
+}
+
+.menuBtn span{
+display:block;
+height:4px;
+width:100%;
+background:#ffd000;
+margin:6px 0;
+border-radius:2px;
+transition:.4s;
+box-shadow:0 0 8px #ff0000;
+}
+
+.menuBtn.active span:nth-child(1){
+transform:rotate(45deg) translate(6px,6px);
+}
+
+.menuBtn.active span:nth-child(2){
+opacity:0;
+}
+
+.menuBtn.active span:nth-child(3){
+transform:rotate(-45deg) translate(7px,-7px);
+}
+
+/* SIDEBAR */
+
+.sidebar{
+position:fixed;
+top:0;
+left:-280px;
+width:280px;
+height:100%;
+background:rgba(0,0,0,.95);
+backdrop-filter:blur(15px);
+padding-top:110px;
+transition:.5s;
+box-shadow:0 0 50px rgba(0,0,0,.9);
+z-index:1000;
+}
+
+.sidebar.active{
+left:0;
+}
+
+.menuItem{
+padding:18px 40px;
+font-size:16px;
+cursor:pointer;
+transition:.35s;
+}
+
+.menuItem:hover{
+background:rgba(255,0,0,.1);
+padding-left:50px;
+box-shadow:inset 4px 0 0 #ffd000;
+}
+
+/* MAIN */
+
+.container{
+padding:70px;
+display:flex;
+justify-content:center;
+flex-wrap:wrap;
+gap:50px;
+}
+
+/* ROOM CARD */
+
+.roomCard{
+width:260px;
+height:190px;
+border-radius:24px;
+padding:25px;
+display:flex;
+flex-direction:column;
+justify-content:space-between;
+cursor:pointer;
+
+background:linear-gradient(145deg,#1a0000,#000000);
+
+border:1px solid rgba(255,255,255,.08);
+
+box-shadow:
+0 15px 40px rgba(0,0,0,.8),
+inset 0 0 20px rgba(255,0,0,.1);
+
+transition:.4s;
+position:relative;
+overflow:hidden;
+}
+
+.roomCard::before{
+content:'';
+position:absolute;
+width:200%;
+height:200%;
+background:radial-gradient(circle,rgba(255,0,0,.4),transparent);
+top:-50%;
+left:-50%;
+opacity:.2;
+animation:spin 6s linear infinite;
+}
+
+@keyframes spin{
+0%{transform:rotate(0deg)}
+100%{transform:rotate(360deg)}
+}
+
+.roomCard:hover{
+transform:translateY(-12px) scale(1.07);
+box-shadow:
+0 0 30px #ff0000,
+0 0 60px #ffd000;
+}
+
+.roomTitle{
+font-size:22px;
+font-weight:600;
+}
+
+.status{
+display:flex;
+align-items:center;
+gap:10px;
+font-size:14px;
+}
+
+.dot{
+width:12px;
+height:12px;
+border-radius:50%;
+}
+
+.online{
+background:#22c55e;
+box-shadow:0 0 12px #22c55e;
+}
+
+footer{
+text-align:center;
+padding:30px;
+opacity:.5;
+font-size:13px;
+}
+
+</style>
+</head>
+
+<body>
+
+<canvas id="waveCanvas"></canvas>
+
+<div class="cursor"></div>
+<div class="cursorGlow"></div>
+
+<div class="menuBtn" onclick="toggleMenu()" id="menuBtn">
+<span></span>
+<span></span>
+<span></span>
+</div>
+
+<div class="sidebar" id="sidebar">
+
+<div class="menuItem" onclick="goPage('index.html')">🏠 Home Dashboard</div>
+<div class="menuItem" onclick="goPage('control.html')">🎛 Control System</div>
+<div class="menuItem" onclick="goPage('leak.html')">💧 Leakage Detection</div>
+<div class="menuItem" onclick="goPage('db.html')">⚡ DB Monitoring</div>
+<div class="menuItem" onclick="goPage('energy.html')">📊 Energy Analytics</div>
+<div class="menuItem" onclick="goPage('settings.html')">⚙ Settings</div>
+
+</div>
+
+<header>
+
+<div style="display:flex;align-items:center">
+
+<div class="logo">⚡ ELECTRA</div>
+<div class="subtitle">Smart DB System</div>
+
+</div>
+
+</header>
+
+<div class="container">
+
+<div class="roomCard" onclick="goPage('home1.html')">
+<div class="roomTitle">Home 1</div>
+<div class="status">
+<div class="dot online"></div>
+ACTIVE
+</div>
+</div>
+
+<div class="roomCard" onclick="goPage('home2.html')">
+<div class="roomTitle">Home 2</div>
+<div class="status">
+<div class="dot online"></div>
+ACTIVE
+</div>
+</div>
+
+</div>
+
+<footer>
+Electra Smart DB System • Intelligent Electrical Distribution Monitoring
+</footer>
+
+<script>
+
+/* CURSOR */
+
+const cursor=document.querySelector(".cursor")
+const glow=document.querySelector(".cursorGlow")
+
+document.addEventListener("mousemove",e=>{
+cursor.style.left=e.clientX+"px"
+cursor.style.top=e.clientY+"px"
+
+glow.style.left=e.clientX+"px"
+glow.style.top=e.clientY+"px"
+
+createFluid(e.clientX,e.clientY)
+})
+
+/* MENU */
+
+function toggleMenu(){
+document.getElementById("sidebar").classList.toggle("active")
+document.getElementById("menuBtn").classList.toggle("active")
+}
+
+/* NAV */
+
+function goPage(page){
+document.body.style.opacity="0"
+setTimeout(()=>{
+window.location.href=page
+},250)
+}
+
+/* FLUID EFFECT */
+
+const canvas=document.getElementById("waveCanvas")
+const ctx=canvas.getContext("2d")
+
+let particles=[]
+
+function resize(){
+canvas.width=window.innerWidth
+canvas.height=window.innerHeight
+}
+
+window.addEventListener("resize",resize)
+resize()
+
+function createFluid(x,y){
+
+for(let i=0;i<4;i++){
+
+particles.push({
+x:x,
+y:y,
+vx:(Math.random()-.5)*3,
+vy:(Math.random()-.5)*3,
+life:60
+})
+
+}
+
+}
+
+function draw(){
+
+ctx.fillStyle="rgba(0,0,0,.12)"
+ctx.fillRect(0,0,canvas.width,canvas.height)
+
+particles.forEach((p,i)=>{
+
+p.x+=p.vx
+p.y+=p.vy
+p.life--
+
+let g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,20)
+
+g.addColorStop(0,"rgba(255,0,0,.8)")
+g.addColorStop(.5,"rgba(255,200,0,.6)")
+g.addColorStop(1,"rgba(0,0,0,0)")
+
+ctx.fillStyle=g
+ctx.beginPath()
+ctx.arc(p.x,p.y,20,0,Math.PI*2)
+ctx.fill()
+
+if(p.life<=0) particles.splice(i,1)
+
+})
+
+requestAnimationFrame(draw)
+
+}
+
+draw()
+
+</script>
+
+</body>
+</html>
